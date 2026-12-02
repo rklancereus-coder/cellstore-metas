@@ -1,15 +1,20 @@
 /* Acesso aos dados. Duas versões com as mesmas funções:
    - Supabase (de verdade): o banco decide o que cada papel vê e grava (banco/banco.sql);
    - demonstração (?demo): tudo no próprio aparelho, com dados de exemplo e as mesmas regras. */
-import * as MR from "./regras.js?v=202611151853";
+import * as MR from "./regras.js?v=202612021614";
 
-export const hoje = () => { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 10); };
+const hojeReal = () => { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 10); };
+const EM_DEMO = new URLSearchParams(location.search).has("demo") || !(window.CONFIG && window.CONFIG.supabaseUrl);
+// na demonstração, o começo do mês vira o dia 16 (17 se for domingo): assim sempre há um mês em andamento para mostrar
+export const hoje = () => {
+  const d = hojeReal(); if (!EM_DEMO || +d.slice(8) >= 16) return d;
+  const x = d.slice(0, 8) + "16"; return MR.dow(x) === 0 ? d.slice(0, 8) + "17" : x;
+};
 const lsGet = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
 const lsSet = (k, v) => { try { localStorage.setItem(k, v); return true; } catch (e) { return false; } };
 
 export function criarApi(cfg) {
-  const demo = new URLSearchParams(location.search).has("demo") || !cfg.supabaseUrl;
-  return demo ? apiDemo() : apiSupabase(cfg);
+  return EM_DEMO ? apiDemo() : apiSupabase(cfg);
 }
 
 /* ===================== SUPABASE ===================== */
@@ -103,7 +108,7 @@ function apiSupabase(cfg) {
 
 /* ===================== DEMONSTRAÇÃO ===================== */
 function apiDemo() {
-  const KEY = "metas-demo-v3";
+  const KEY = "metas-demo-v4-" + hoje().slice(0, 7); // recomeça a cada mês
   let db = (() => { try { const r = lsGet(KEY); if (r) return JSON.parse(r); } catch (e) { } return null; })() || semente();
   const gravar = () => lsSet(KEY, JSON.stringify(db));
   const ouvintes = [];
@@ -124,6 +129,8 @@ function apiDemo() {
     const m = { lojas, usuarios, sessao: null, vendedores: [], metasLoja: [], metasVend: [], cal: [], calLoja: [], fech: [], valores: [], corr: [], vistos: [],
       config: Object.entries(MR.CFG).map(([chave, valor]) => ({ chave, valor, descricao: DESCR[chave] })) };
     const dias = []; for (let d = mes; d < hoje(); d = MR.addDias(d, 1)) if (MR.dow(d) !== 0) dias.push(d);
+    const diasAnt = MR.diasMes(ant).filter(d => MR.dow(d) !== 0);               // mês passado completo (histórico e relatório)
+    if (mes.slice(5, 7) === "12") m.cal.push({ dia: mes.slice(0, 8) + "25", aberto: false }); // Natal
     PL.forEach((vs, li) => {
       const loja_id = "L" + li;
       [mes, ant].forEach(x => m.metasLoja.push({ mes: x, loja_id, assistencia: 40000, vendas: 80000 }));
@@ -137,7 +144,9 @@ function apiDemo() {
           if (nome === "Rodrigo" && k === meus.length - 3) vv *= 9;
           m.valores.push({ fid: loja_id + dia, vendedor_id: v.id, assistencia: a, vendas: vv });
         });
+        diasAnt.forEach(dia => m.valores.push({ fid: loja_id + dia, vendedor_id: v.id, assistencia: Math.round(20000 / 26 * fa * (.5 + rnd()) / 10) * 10, vendas: Math.round(40000 / 26 * fv * (.5 + rnd()) / 10) * 10 }));
       });
+      diasAnt.forEach(dia => m.fech.push({ id: loja_id + dia, loja_id, dia, status: "fechado", fechado_em: dia + "T21:00:00Z", reaberto_em: null }));
       meus.forEach(dia => m.fech.push({ id: loja_id + dia, loja_id, dia, status: "fechado", fechado_em: dia + "T21:00:00Z", reaberto_em: null }));
     });
     return m;

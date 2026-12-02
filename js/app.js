@@ -2,8 +2,8 @@
    Gerente (login da loja): abre no fechamento do dia; painel da loja embaixo.
    Gestão e Admin: visão das lojas, metas em lote, calendário, avisos, relatório.
    Telas por endereço (#/…): o "voltar" do celular anda um passo, como nos outros apps. */
-import * as MR from "./regras.js?v=202611151853";
-import { criarApi, hoje } from "./api.js?v=202611151853";
+import * as MR from "./regras.js?v=202612021614";
+import { criarApi, hoje } from "./api.js?v=202612021614";
 
 const api = criarApi(window.CONFIG);
 const $ = id => document.getElementById(id);
@@ -696,7 +696,7 @@ document.addEventListener("click", async e => {
 
 /* ---------- partida ---------- */
 async function iniciar() {
-  S.lojas = await api.lojas(); S.dados = null; S.edicao = null; S.editLoja = null;
+  S.lojas = await api.lojas(); S.dados = null; S.edicao = null; S.editLoja = null; S.mes = mesAtual();
   desenhar();
 }
 api.ouvir(async () => { if (!S.perfil || S.carregando) return; try { await carregar(); if (!$("modal").hidden || document.activeElement && document.activeElement.matches("input")) return; desenhar(); } catch (e) { } });
